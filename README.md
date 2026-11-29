@@ -102,6 +102,14 @@ Henge replaces the text in place. You can also click the menu bar icon to:
 - Check **Accessibility** and shortcut registration status
 - Open **Settings…** to change the shortcut, manage **Exceptions**, or toggle **Launch at Login**
 
+### Tips for Developers (Terminal & Emacs)
+
+- **Default shortcut:** Henge defaults to **`⌥X`** (Option + X).
+- **Option as Meta:** If your terminal (Terminal.app, iTerm2, Kitty, Ghostty) has **"Use Option as Meta key"** enabled, or if you use Emacs, pressing `⌥X` in the terminal may trigger Henge instead of `M-x`.
+- **Recommendations:**
+  - Add your terminal to **Settings → Exceptions** so Henge completely ignores keystrokes inside it.
+  - Or remap Henge to **`⌘⌥X`** (Command + Option + X) in **Settings → General** for a conflict-free global shortcut.
+
 ## Privacy & Safety
 
 - **100% offline.** Henge makes no network requests, sends no telemetry or analytics, and requires no account.
