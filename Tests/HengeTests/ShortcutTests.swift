@@ -5,8 +5,11 @@ import Testing
 struct ShortcutTests {
     @Test
     func defaultShortcutUsesOptionX() {
-        #expect(Shortcut.defaultFixText.displayString == "⌥X")
+        #expect(Shortcut.defaultFixText.key == "X")
+        #expect(Shortcut.defaultFixText.modifiers == [.option])
         #expect(Shortcut.defaultFixText.keyCode == 7)
+        #expect(Shortcut.defaultFixText.displayString == "⌥X")
+        #expect(CarbonHotkey.isSupported(shortcut: Shortcut.defaultFixText))
     }
 
     @Test
