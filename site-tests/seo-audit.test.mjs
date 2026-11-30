@@ -178,7 +178,7 @@ test('Heading hierarchy has single <h1>, non-empty <h2> sections, and no skipped
   const headings = [];
   for (const match of html.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
     const level = Number(match[1].slice(1));
-    const text = match[2].replace(/<[^>]+>/g, '').trim();
+    const text = match[2].replace(/<|>/g, '').trim();
     headings.push({ level, text });
   }
 
