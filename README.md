@@ -18,6 +18,10 @@ A lightweight, privacy-first macOS menu bar utility that turns `ghbdtn` into `п
 
 [Website](https://413d.github.io/henge/) · [Installation](#installation) · [How to Use](#how-to-use) · [Privacy & Safety](#privacy--safety) · [Limitations](#honest-limitations) · [Report an Issue](https://github.com/413d/henge/issues/new)
 
+<br><br>
+
+<img src="site/assets/demo.gif" width="720" alt="Henge in action: pressing Option+X converts ghbdtn to привет">
+
 </div>
 
 ## Why Henge
