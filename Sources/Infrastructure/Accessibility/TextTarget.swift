@@ -15,6 +15,20 @@ struct TextTarget {
     }
 
     var element: AXUIElement? { resolvedElement }
+
+    func matches(_ other: TextTarget) -> Bool {
+        guard self == other else {
+            return false
+        }
+        switch (resolvedElement, other.resolvedElement) {
+        case (nil, nil):
+            return true
+        case let (lhs?, rhs?):
+            return CFEqual(lhs, rhs)
+        default:
+            return false
+        }
+    }
 }
 
 extension TextTarget: Equatable {

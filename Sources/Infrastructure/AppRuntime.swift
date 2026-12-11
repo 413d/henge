@@ -6,7 +6,10 @@ protocol AppRuntime {
     func applicationIdentity(for bundleIdentifier: String) -> ApplicationIdentity?
     var layoutMapper: LayoutMapping { get }
     var clipboardManager: ClipboardManaging { get }
+    var currentInputSourceID: String? { get }
 
+    func selectInputSource(for layout: Layout)
+    func selectInputSource(id: String)
     func openAccessibilitySettings()
     func requestAccessibilityPermission()
     func setActivationHandler(_ handler: (@Sendable () -> Void)?)
@@ -26,6 +29,11 @@ protocol AppRuntime {
 }
 
 extension AppRuntime {
+    var currentInputSourceID: String? { nil }
+
+    func selectInputSource(for layout: Layout) {}
+    func selectInputSource(id: String) {}
+
     func requestAccessibilityPermission() {
         openAccessibilitySettings()
     }
@@ -49,11 +57,24 @@ final class LiveAppRuntime: AppRuntime {
 
     let layoutMapper: LayoutMapping
     let clipboardManager: ClipboardManaging
+    private let inputSourceSwitcher: InputSourceSwitching
     private let applicationProvider: ActiveApplicationProviding
     private let permissionProbe: AccessibilityPermissionProbe
     private let textService: AccessibilityTextService
     private let hotkeyRegistrar: HotkeyRegistrar
     private let applicationActivator: ApplicationActivator
+
+    var currentInputSourceID: String? {
+        inputSourceSwitcher.currentInputSourceID
+    }
+
+    func selectInputSource(for layout: Layout) {
+        inputSourceSwitcher.selectInputSource(for: layout)
+    }
+
+    func selectInputSource(id: String) {
+        inputSourceSwitcher.selectInputSource(id: id)
+    }
 
     var activeApplication: ApplicationIdentity? {
         applicationProvider.activeApplication()
@@ -79,6 +100,7 @@ final class LiveAppRuntime: AppRuntime {
     init(
         layoutMapper: LayoutMapping = NativeKeyboardLayoutMapper(),
         clipboardManager: ClipboardManaging = AppKitClipboardManager(),
+        inputSourceSwitcher: InputSourceSwitching = SystemInputSourceSwitcher(),
         clipboardReplacement: ClipboardReplacing? = nil,
         applicationProvider: ActiveApplicationProviding = WorkspaceActiveApplicationProvider(),
         permissionProbe: AccessibilityPermissionProbe = AccessibilityPermissionProbe(),
@@ -89,6 +111,7 @@ final class LiveAppRuntime: AppRuntime {
     ) {
         self.layoutMapper = layoutMapper
         self.clipboardManager = clipboardManager
+        self.inputSourceSwitcher = inputSourceSwitcher
         self.applicationProvider = applicationProvider
         self.permissionProbe = permissionProbe
         self.hotkeyRegistrar = hotkeyRegistrar

@@ -134,6 +134,9 @@ final class HengeCoordinator: ObservableObject {
         if state.configuration.isEnabled != isEnabled {
             state.configuration.isEnabled = isEnabled
         }
+        if !isEnabled {
+            fixTextUseCase.clearUndoState()
+        }
         saveConfigurationIfChanged(from: previousConfiguration)
         updateHotkeyRegistration()
     }
@@ -189,6 +192,7 @@ final class HengeCoordinator: ObservableObject {
         state.launchAtLoginStatus = reconciled.status
         state.launchAtLoginEnabled = reconciled.enabled
         state.lastFixOutcome = nil
+        fixTextUseCase.clearUndoState()
         saveConfigurationIfChanged(from: previousConfiguration)
         updateHotkeyRegistration()
         refreshFrontmostExcludableApplication()
@@ -328,6 +332,7 @@ final class HengeCoordinator: ObservableObject {
     }
 
     func quitApplication() {
+        fixTextUseCase.clearUndoState()
         runtime.unregisterFixTextHotkey()
         state.hotkeyRegistered = false
         state.hotkeyRegistrationError = nil

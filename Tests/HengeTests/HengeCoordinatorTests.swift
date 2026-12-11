@@ -1044,6 +1044,28 @@ struct HengeCoordinatorTests {
         #expect(changeNotifications == 1)
         #expect(coordinator.frontmostExcludableApplication == safari)
     }
+
+    @Test
+    func disablingOrResettingCoordinatorClearsUndoState() {
+        let runtime = StubRuntime(hasAccessibilityPermission: true)
+        let useCase = SpyFixTextUseCase()
+        let coordinator = HengeCoordinator(
+            environment: AppEnvironment(
+                configurationStore: InMemoryConfigurationStore(),
+                fixTextUseCase: useCase,
+                runtime: runtime
+            )
+        )
+
+        coordinator.setEnabled(false)
+        #expect(useCase.clearUndoStateCount == 1)
+
+        coordinator.setEnabled(true)
+        #expect(useCase.clearUndoStateCount == 1)
+
+        coordinator.resetConfigurationToDefaults()
+        #expect(useCase.clearUndoStateCount == 2)
+    }
 }
 
 private extension AppEnvironment {
@@ -1254,6 +1276,7 @@ struct NoopFixTextUseCase: FixTextUseCaseProtocol {
 private final class SpyFixTextUseCase: FixTextUseCaseProtocol {
     private let returnedOutcome: FixOutcome
     private(set) var executionCount = 0
+    private(set) var clearUndoStateCount = 0
 
     init(
         returnedOutcome: FixOutcome = .fixed(viaClipboard: false)
@@ -1265,5 +1288,9 @@ private final class SpyFixTextUseCase: FixTextUseCaseProtocol {
     func execute(excludingApplicationBundleIdentifiers: [String]) -> FixOutcome {
         executionCount += 1
         return returnedOutcome
+    }
+
+    func clearUndoState() {
+        clearUndoStateCount += 1
     }
 }

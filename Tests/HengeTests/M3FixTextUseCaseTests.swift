@@ -428,6 +428,83 @@ struct M3FixTextUseCaseTests {
         #expect(runtime.recordedTargets.first?.application == expectedApplication)
     }
 
+    @Test
+    func liveUseCaseFixesPhraseSwitchesLayoutAndUndoesLosslesslyOnImmediateRepeat() {
+        let runtime = StatefulCaretRuntime(
+            text: "Check PR, ‘kkbyf rfr ltkf?",
+            caretUTF16Offset: 26,
+            currentInputSourceID: "com.apple.keylayout.ABC"
+        )
+        let useCase = LiveFixTextUseCase(
+            runtime: runtime,
+            transformer: SimpleTextTransformer(detector: MajorityLayoutDetector(), mapper: runtime.layoutMapper)
+        )
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "Check PR, эллина как дела?")
+        #expect(runtime.selectedLayouts == [.russian])
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "Check PR, ‘kkbyf rfr ltkf?")
+        #expect(runtime.restoredInputSourceIDs == ["com.apple.keylayout.ABC"])
+    }
+
+    @Test
+    func liveUseCaseDoesNotUndoWhenUserContinuesTypingOrSwitchesElement() {
+        let runtime = StatefulCaretRuntime(
+            text: "ghbdtn",
+            caretUTF16Offset: 6,
+            currentInputSourceID: "com.apple.keylayout.ABC"
+        )
+        let useCase = LiveFixTextUseCase(
+            runtime: runtime,
+            transformer: SimpleTextTransformer(detector: MajorityLayoutDetector(), mapper: runtime.layoutMapper)
+        )
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "привет")
+
+        runtime.text = "привет rfr ltkf"
+        runtime.caretUTF16Offset = runtime.text.utf16.count
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "привет как дела")
+
+        let firstElement = AXUIElementCreateApplication(101)
+        let secondElement = AXUIElementCreateApplication(202)
+        runtime.element = firstElement
+        runtime.text = "‘kkbyf"
+        runtime.caretUTF16Offset = 6
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "эллина")
+
+        runtime.element = secondElement
+        runtime.text = "эллина"
+        runtime.caretUTF16Offset = 6
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "'kkbyf")
+    }
+
+    @Test
+    func liveUseCaseAlignsUTF16RangesForZWJEmojiPrefixAcrossPhraseFixAndUndo() {
+        let initial = "👨‍👩‍👧 Check PR, ghbdtn rfr ltkf?"
+        let runtime = StatefulCaretRuntime(
+            text: initial,
+            caretUTF16Offset: initial.utf16.count,
+            currentInputSourceID: "com.apple.keylayout.ABC"
+        )
+        let useCase = LiveFixTextUseCase(
+            runtime: runtime,
+            transformer: SimpleTextTransformer(detector: MajorityLayoutDetector(), mapper: runtime.layoutMapper)
+        )
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "👨‍👩‍👧 Check PR, привет как дела?")
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == initial)
+    }
+
     private func makeUseCase(_ runtime: OutcomeStubRuntime) -> LiveFixTextUseCase {
         LiveFixTextUseCase(
             runtime: runtime,
@@ -538,5 +615,86 @@ private final class RecordingStubRuntime: AppRuntime {
             text: text
         ))
         return .success(range, viaClipboard: false)
+    }
+}
+
+private final class StatefulCaretRuntime: AppRuntime {
+    var hasAccessibilityPermission: Bool { true }
+    var activeApplication: ApplicationIdentity? = ApplicationIdentity(
+        bundleIdentifier: "test.application",
+        displayName: "Test Application"
+    )
+    let layoutMapper: LayoutMapping = NativeKeyboardLayoutMapper.bundled()
+    let clipboardManager: ClipboardManaging = MockClipboardManager()
+
+    var text: String
+    var caretUTF16Offset: Int
+    var element: AXUIElement?
+    var currentInputSourceID: String?
+    private(set) var selectedLayouts: [Layout] = []
+    private(set) var restoredInputSourceIDs: [String] = []
+
+    init(
+        text: String,
+        caretUTF16Offset: Int,
+        element: AXUIElement? = nil,
+        currentInputSourceID: String? = nil
+    ) {
+        self.text = text
+        self.caretUTF16Offset = caretUTF16Offset
+        self.element = element
+        self.currentInputSourceID = currentInputSourceID
+    }
+
+    func openAccessibilitySettings() {}
+    func registerFixTextHotkey(_ shortcut: Shortcut, handler: @escaping () -> Void) throws {}
+    func unregisterFixTextHotkey() {}
+    func inspectFocusedElement() -> FocusedElementProbe {
+        .available(FocusedElementSnapshot(role: "AXTextField", subrole: nil, isSecure: false))
+    }
+
+    func inspectTextContext(in application: ApplicationIdentity) -> TextContextProbe {
+        .available(TextContext(
+            target: TextTarget(
+                application: application,
+                snapshot: FocusedElementSnapshot(role: "AXTextField", subrole: nil, isSecure: false),
+                element: element
+            ),
+            selection: SelectionSnapshot(
+                text: text,
+                range: SelectionRangeSnapshot(location: caretUTF16Offset, length: 0),
+                isCaretContext: true
+            )
+        ))
+    }
+
+    func replaceText(
+        _ target: TextTarget,
+        range: SelectionRangeSnapshot,
+        context: SelectionSnapshot,
+        expectedText: String,
+        with replacement: String
+    ) -> SelectionWriteResult {
+        guard AccessibilityTextService.substring(in: range, of: text) == expectedText else {
+            return .unavailable(.probe(.noSelection))
+        }
+        let start = String.Index(utf16Offset: range.location, in: text)
+        let end = String.Index(utf16Offset: range.location + range.length, in: text)
+        text.replaceSubrange(start..<end, with: replacement)
+        caretUTF16Offset = range.location + replacement.utf16.count
+        return .success(
+            SelectionRangeSnapshot(location: range.location, length: replacement.utf16.count),
+            viaClipboard: false
+        )
+    }
+
+    func selectInputSource(for layout: Layout) {
+        selectedLayouts.append(layout)
+        currentInputSourceID = layout == .russian ? "com.apple.keylayout.Russian" : "com.apple.keylayout.ABC"
+    }
+
+    func selectInputSource(id: String) {
+        restoredInputSourceIDs.append(id)
+        currentInputSourceID = id
     }
 }

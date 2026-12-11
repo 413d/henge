@@ -3,6 +3,7 @@ import Foundation
 protocol FixTextUseCaseProtocol {
     @discardableResult
     func execute(excludingApplicationBundleIdentifiers: [String]) -> FixOutcome
+    func clearUndoState()
 }
 
 extension FixTextUseCaseProtocol {
@@ -10,25 +11,43 @@ extension FixTextUseCaseProtocol {
     func execute() -> FixOutcome {
         execute(excludingApplicationBundleIdentifiers: [])
     }
+
+    func clearUndoState() {}
 }
 
-struct LiveFixTextUseCase: FixTextUseCaseProtocol {
+final class LiveFixTextUseCase: FixTextUseCaseProtocol {
+    private struct LastFixRecord {
+        let target: TextTarget
+        let replacedRange: SelectionRangeSnapshot
+        let originalText: String
+        let replacedText: String
+        let previousInputSourceID: String?
+    }
+
     private let runtime: AppRuntime
     private let transformer: TextTransforming
     private let wordBoundaryDetector: WordBoundaryDetecting
+    private var lastFixRecord: LastFixRecord?
 
     init(
         runtime: AppRuntime,
         transformer: TextTransforming,
-        wordBoundaryDetector: WordBoundaryDetecting = DefaultWordBoundaryDetector()
+        wordBoundaryDetector: WordBoundaryDetecting? = nil
     ) {
         self.runtime = runtime
         self.transformer = transformer
-        self.wordBoundaryDetector = wordBoundaryDetector
+        self.wordBoundaryDetector = wordBoundaryDetector ?? DefaultWordBoundaryDetector(mapper: runtime.layoutMapper)
+    }
+
+    func clearUndoState() {
+        lastFixRecord = nil
     }
 
     @discardableResult
     func execute(excludingApplicationBundleIdentifiers: [String]) -> FixOutcome {
+        let pendingUndo = lastFixRecord
+        lastFixRecord = nil
+
         guard let application = runtime.activeApplication else {
             return .failed(.noActiveApplication)
         }
@@ -45,6 +64,27 @@ struct LiveFixTextUseCase: FixTextUseCaseProtocol {
         }
 
         let context = resolvedContext.selection
+
+        if let record = pendingUndo,
+           record.target.matches(resolvedContext.target),
+           canUndo(record, in: context) {
+            switch runtime.replaceText(
+                resolvedContext.target,
+                range: record.replacedRange,
+                context: context,
+                expectedText: record.replacedText,
+                with: record.originalText
+            ) {
+            case let .success(_, viaClipboard):
+                if let previousInputSourceID = record.previousInputSourceID {
+                    runtime.selectInputSource(id: previousInputSourceID)
+                }
+                return .fixed(viaClipboard: viaClipboard)
+            case let .unavailable(reason):
+                return outcome(from: reason)
+            }
+        }
+
         let targetRange: SelectionRangeSnapshot
         let targetText: String
         if context.isCaretContext {
@@ -60,9 +100,26 @@ struct LiveFixTextUseCase: FixTextUseCaseProtocol {
             targetText = context.text
         }
 
-        guard case let .transformed(replacement) = transformer.transform(targetText) else {
+        let transformation: TransformationResult
+        let targetLayout: Layout?
+        if let simpleTransformer = transformer as? SimpleTextTransformer {
+            let outcomeWithLayout = simpleTransformer.transformWithLayout(targetText)
+            transformation = outcomeWithLayout.result
+            targetLayout = outcomeWithLayout.targetLayout
+        } else {
+            transformation = transformer.transform(targetText)
+            if case let .transformed(replacement) = transformation {
+                targetLayout = MajorityLayoutDetector().detect(replacement).layout
+            } else {
+                targetLayout = nil
+            }
+        }
+
+        guard case let .transformed(replacement) = transformation else {
             return .nothingToFix
         }
+
+        let previousInputSourceID = runtime.currentInputSourceID
 
         switch runtime.replaceText(
             resolvedContext.target,
@@ -71,11 +128,31 @@ struct LiveFixTextUseCase: FixTextUseCaseProtocol {
             expectedText: targetText,
             with: replacement
         ) {
-        case let .success(_, viaClipboard):
+        case let .success(actualReplacedRange, viaClipboard):
+            lastFixRecord = LastFixRecord(
+                target: resolvedContext.target,
+                replacedRange: actualReplacedRange,
+                originalText: targetText,
+                replacedText: replacement,
+                previousInputSourceID: previousInputSourceID
+            )
+            if let targetLayout {
+                runtime.selectInputSource(for: targetLayout)
+            }
             return .fixed(viaClipboard: viaClipboard)
         case let .unavailable(reason):
             return outcome(from: reason)
         }
+    }
+
+    private func canUndo(_ record: LastFixRecord, in context: SelectionSnapshot) -> Bool {
+        if context.isCaretContext {
+            return AccessibilityTextService.substring(in: record.replacedRange, of: context.text) == record.replacedText
+                && context.range.location >= record.replacedRange.location
+                && context.range.location <= record.replacedRange.location + record.replacedRange.length
+        }
+        return context.range == record.replacedRange
+            && context.text == record.replacedText
     }
 
     private func outcome(from failure: SelectionProbeFailure) -> FixOutcome {

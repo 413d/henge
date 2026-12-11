@@ -28,14 +28,15 @@ A lightweight, privacy-first macOS menu bar utility that turns `ghbdtn` into `п
 
 Everyone who switches between Russian and English keyboards knows the feeling: you type a full word or sentence, look up at the screen, and see `ghbdtn` instead of `привет` — or `руддщ` instead of `hello`.
 
-Instead of deleting everything and retyping, press **`⌥X`**. Henge converts the selected text — or the word under your cursor — without requiring you to switch layouts first.
+Instead of deleting everything and retyping, press **`⌥X`**. Henge converts the selected text — or the mistyped word or phrase under your cursor — switches your macOS keyboard layout automatically, and lets you press **`⌥X`** again immediately to undo.
 
 ## What It Does
 
 | Feature | How it helps |
 | --- | --- |
-| **Selection or word at cursor** | Fixes your current selection, or automatically grabs the word around the caret when nothing is selected |
-| **Automatic RU ↔ EN detection** | Detects layout direction from the typed characters themselves, not your active macOS input source |
+| **Selection or phrase at cursor** | Fixes your current selection, or automatically grabs the mistyped word or multi-word phrase around the caret (stopping before valid prose) |
+| **Automatic RU ↔ EN detection** | Detects layout direction from the typed characters themselves, using your active macOS RU/EN keyboard layouts (including Russian, RussianWin, and punctuation keys like `'`, `;`, `[`, `]`, `,`, `.`, `` ` ``) |
+| **Switches layout + repeat-`⌥X` undo** | Switches macOS to the target input source after fixing so you can keep typing; press `⌥X` again immediately to restore both the original text and previous layout |
 | **Preserves formatting** | Keeps uppercase/lowercase letters, digits, punctuation, and `_` intact |
 | **Menu bar utility** | Lives quietly in the macOS menu bar with no Dock icon or clutter |
 | **Custom shortcut** | Defaults to `⌥X`; remap to any shortcut with modifiers in **Settings → General** |
@@ -95,11 +96,11 @@ This verifies archive integrity against the CI build output.
 
 ## How to Use
 
-1. Type text in the wrong keyboard layout (for example, `ghbdtn` or `Ghbdtn, vbh!`).
-2. Either **select the text** or leave your **cursor inside / at the end of the word**.
+1. Type text in the wrong keyboard layout (for example, `ghbdtn rfr ltkf?` or `'kkbyf`).
+2. Either **select the text** or leave your **cursor inside / at the end of the mistyped text**.
 3. Press **`⌥X`** (Option + X).
 
-Henge replaces the text in place. You can also click the menu bar icon to:
+Henge replaces the text in place and switches your macOS input source to match the corrected language. Press **`⌥X`** again immediately to revert the text and previous layout. You can also click the menu bar icon to:
 
 - Toggle Henge **Enabled / Disabled**
 - Trigger **Fix Text** manually
