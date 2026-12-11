@@ -179,7 +179,11 @@ test('scripts/release/update-cask.sh --no-downgrade compares numeric SemVer, ski
   const workDir = mkdtempSync(join(tmpdir(), 'henge-cask-nodowngrade-'));
   try {
     const tempCask = join(workDir, 'henge.rb');
-    copyFileSync('Casks/henge.rb', tempCask);
+    // Seed an older baseline so the test never depends on the live cask version.
+    writeFileSync(
+      tempCask,
+      readFileSync('Casks/henge.rb', 'utf8').replace(/version\s+"[^"]+"/, 'version "0.1.0"')
+    );
 
     const sha020 = '1111111111111111111111111111111111111111111111111111111111111111';
     const sha0100 = '2222222222222222222222222222222222222222222222222222222222222222';

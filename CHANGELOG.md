@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0]
+
 ### Added
 
 - **Multi-word phrase correction** (`DefaultWordBoundaryDetector`, `WrongLayoutClassifier`) so `⌥X` fixes a whole wrong-layout phrase (`ghbdtn rfr ltkf?` → `привет как дела?`) while stopping before already-correct prose, acronyms, newlines, and technical tokens.
@@ -86,7 +88,8 @@ Initial open-source release of Henge for macOS 13 Ventura and later.
 - **Launch at Login** integration via `SMAppService` and local JSON configuration at `~/Library/Application Support/Henge/config.json` with automatic backup recovery for corrupt files.
 - **Universal macOS builds (`arm64` + `x86_64`)** and packaging scripts (`scripts/build.sh`, `scripts/package.sh`) with `SHA256SUMS.txt` verification and `--probe` CLI diagnostics (`HengeProbeRunner`).
 
-[Unreleased]: https://github.com/413d/henge/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/413d/henge/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/413d/henge/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/413d/henge/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/413d/henge/compare/v0.1.2...v0.2.0
 [0.1.0]: https://github.com/413d/henge/releases/tag/v0.1.0
