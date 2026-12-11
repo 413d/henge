@@ -237,4 +237,45 @@ struct WordBoundaryDetectorTests {
         let multiline = "ghbdtn\nrfr ltkf"
         #expect(detector.detect(in: multiline, caretOffset: multiline.count) == WordBoundary(text: "rfr ltkf", range: 7..<15))
     }
+
+    @Test
+    func preservesWordFinalLayoutLetterKeysAndMacRussianBackslashPipe() {
+        let bundledMapper = NativeKeyboardLayoutMapper.bundled()
+        let bundledDetector = DefaultWordBoundaryDetector(mapper: bundledMapper)
+
+        #expect(bundledDetector.detect(in: "cvt[", caretOffset: 4) == WordBoundary(text: "cvt[", range: 0..<4))
+        #expect(bundledDetector.detect(in: "fkj'", caretOffset: 4) == WordBoundary(text: "fkj'", range: 0..<4))
+        #expect(bundledDetector.detect(in: "to`", caretOffset: 3) == WordBoundary(text: "to`", range: 0..<3))
+
+        if let abc = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
+                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US"),
+           let ruMac = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian") {
+            let macMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruMac], keyboardType: 40)
+            let macDetector = DefaultWordBoundaryDetector(mapper: macMapper)
+
+            #expect(macDetector.detect(in: "\\krf", caretOffset: 4) == WordBoundary(text: "\\krf", range: 0..<4))
+            #expect(macDetector.detect(in: "|krf", caretOffset: 4) == WordBoundary(text: "|krf", range: 0..<4))
+            #expect(macDetector.detect(in: "to\\", caretOffset: 3) == WordBoundary(text: "to\\", range: 0..<3))
+            #expect(macDetector.detect(in: "C:\\Users", caretOffset: 8) == WordBoundary(text: "Users", range: 3..<8))
+        }
+    }
+
+    @Test
+    func preservesBalancedOuterQuotesAcrossQuotedWordsWithPunctuationAndQuotedPhrases() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        let detector = DefaultWordBoundaryDetector(mapper: mapper)
+
+        #expect(detector.detect(in: "\"ghbdtn\",", caretOffset: 9) == WordBoundary(text: "ghbdtn", range: 1..<7))
+        #expect(detector.detect(in: "“ghbdtn”,", caretOffset: 9) == WordBoundary(text: "ghbdtn", range: 1..<7))
+        #expect(detector.detect(in: "'ghbdtn',", caretOffset: 9) == WordBoundary(text: "ghbdtn", range: 1..<7))
+
+        let quotedPhrase = "\"ghbdtn rfr ltkf\""
+        #expect(detector.detect(in: quotedPhrase, caretOffset: quotedPhrase.count) == WordBoundary(text: "ghbdtn rfr ltkf", range: 1..<16))
+        #expect(detector.detect(in: "“ghbdtn rfr ltkf”", caretOffset: 17) == WordBoundary(text: "ghbdtn rfr ltkf", range: 1..<16))
+        #expect(detector.detect(in: "'ghbdtn rfr ltkf'", caretOffset: 17) == WordBoundary(text: "ghbdtn rfr ltkf", range: 1..<16))
+        #expect(detector.detect(in: "\"ghbdtn rfr ltkf?\"", caretOffset: 18) == WordBoundary(text: "ghbdtn rfr ltkf", range: 1..<16))
+
+        let unbalanced = "'kkbyf rfr ltkf"
+        #expect(detector.detect(in: unbalanced, caretOffset: unbalanced.count) == WordBoundary(text: "'kkbyf rfr ltkf", range: 0..<15))
+    }
 }

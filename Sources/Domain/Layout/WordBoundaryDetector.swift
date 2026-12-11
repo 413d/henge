@@ -133,10 +133,20 @@ public struct DefaultWordBoundaryDetector: WordBoundaryDetecting {
             s += 1
         }
 
-        // Strip trailing non-word punctuation unless mapWithContext turns it into a Russian letter (e.g. [kt,, k.,k.).
+        // Strip trailing non-word punctuation unless mapWithContext turns it into a Russian letter
+        // (e.g. [kt,, k.,k., cvt[, fkj', to`), while still stripping newly exposed balanced outer wrappers.
         while s < e && !isWordCharacter(chars[e - 1]) {
             let ch = chars[e - 1]
-            if (ch == "." || ch == "," || ch == ";" || ch == ":"),
+            if e - s >= 2, Self.isMatchingOuterWrapper(chars[s], ch) {
+                s += 1
+                e -= 1
+                continue
+            }
+            let isLowercaseClosingDoubleQuote = (ch == "\"" || ch == "\u{201D}") && {
+                let letters = chars[s..<(e - 1)].filter(\.isLetter)
+                return !letters.isEmpty && !letters.allSatisfy(\.isUppercase)
+            }()
+            if !isLowercaseClosingDoubleQuote,
                mapper.isTargetLetterKey(ch, from: .english, to: .russian) {
                 let candidate = String(chars[s..<e])
                 let mapped = mapper.map(text: candidate, from: .english, to: .russian)
@@ -233,6 +243,16 @@ public struct DefaultWordBoundaryDetector: WordBoundaryDetecting {
                 phraseEnd: phraseEnd,
                 sourceLayout: sourceLayout
             )
+        }
+
+        while phraseEnd - phraseStart >= 2,
+              Self.isMatchingOuterWrapper(chars[phraseStart], chars[phraseEnd - 1]) {
+            phraseStart += 1
+            phraseEnd -= 1
+        }
+        if phraseStart < phraseEnd,
+           Self.hasMatchingOuterCloserAfterPhraseEnd(opening: chars[phraseStart], in: chars, from: phraseEnd) {
+            phraseStart += 1
         }
 
         let phraseText = String(chars[phraseStart..<phraseEnd])
@@ -401,15 +421,50 @@ public struct DefaultWordBoundaryDetector: WordBoundaryDetecting {
         guard !Self.isLineBreak(ch), !ch.isWhitespace else {
             return false
         }
-        // Never absorb '/' or '\' or '?' or '!' or '|' inside tokens; never let ':' bridge '://'.
-        if ch == "/" || ch == "\\" || ch == "?" || ch == "!" || ch == "|" {
+        // Never absorb '/' or '?' or '!'; never let ':' bridge '://'.
+        if ch == "/" || ch == "?" || ch == "!" {
             return false
         }
         if ch == ":", index + 1 < chars.count, chars[index + 1] == "/" {
             return false
         }
+        // Guard path/pipe separators ('\\', 'C:\', '||') while permitting Mac Russian '\'/'|' ('ё'/'Ё').
+        if ch == "\\" {
+            let isPathSeparator = (index > 0 && (chars[index - 1] == ":" || chars[index - 1] == "\\"))
+                || (index + 1 < chars.count && chars[index + 1] == "\\")
+            if isPathSeparator {
+                return false
+            }
+        }
+        if ch == "|" {
+            let isLogicalOr = (index > 0 && chars[index - 1] == "|")
+                || (index + 1 < chars.count && chars[index + 1] == "|")
+            if isLogicalOr {
+                return false
+            }
+        }
         if mapper.isTargetLetterKey(ch, from: .english, to: .russian) {
             return true
+        }
+        return false
+    }
+
+    private static func hasMatchingOuterCloserAfterPhraseEnd(
+        opening: Character,
+        in chars: [Character],
+        from phraseEnd: Int
+    ) -> Bool {
+        var idx = phraseEnd
+        while idx < chars.count {
+            let ch = chars[idx]
+            if isMatchingOuterWrapper(opening, ch) {
+                return true
+            }
+            if ch == "." || ch == "," || ch == "!" || ch == "?" || ch == ";" || ch == ":" {
+                idx += 1
+                continue
+            }
+            return false
         }
         return false
     }

@@ -133,4 +133,23 @@ struct NativeKeyboardLayoutMapperTests {
         #expect(winIsoMapper.map(text: "§krf", from: .english, to: .russian) == "ёлка")
         #expect(winIsoMapper.map("±", from: .english, to: .russian) == "\u{0401}")
     }
+
+    @Test
+    func preservesTrailingPeriodOnCommonRussianSentenceEndersAndPastTenseVerbs() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        #expect(mapper.map(text: "crfpfk.", from: .english, to: .russian) == "сказал.")
+        #expect(mapper.map(text: "cltkfk.", from: .english, to: .russian) == "сделал.")
+        #expect(mapper.map(text: "gjyzk.", from: .english, to: .russian) == "понял.")
+        #expect(mapper.map(text: ",sk.", from: .english, to: .russian) == "был.")
+        #expect(mapper.map(text: "[jhjij.", from: .english, to: .russian) == "хорошо.")
+        #expect(mapper.map(text: "gjrf.", from: .english, to: .russian) == "пока.")
+        #expect(mapper.map(text: "cgfcb,j.", from: .english, to: .russian) == "спасибо.")
+        #expect(mapper.map(text: "lf.", from: .english, to: .russian) == "да.")
+
+        // Genuine -ю verbs still disambiguate trailing '.' -> 'ю':
+        #expect(mapper.map(text: "k.,k.", from: .english, to: .russian) == "люблю")
+        #expect(mapper.map(text: "pyf.", from: .english, to: .russian) == "знаю")
+        #expect(mapper.map(text: "ltkf.", from: .english, to: .russian) == "делаю")
+        #expect(mapper.map(text: "gm.", from: .english, to: .russian) == "пью")
+    }
 }

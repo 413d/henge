@@ -237,8 +237,18 @@ public extension LayoutMapping {
 
         switch key {
         case ".":
-            // Map '.' -> 'ю' when stem ends in vowel, 'ь'/'ъ', or 'л' (e.g. люблю, знаю, делаю, пью).
-            if russianVowels.contains(lastChar) || lastChar == "ь" || lastChar == "ъ" || lastChar == "л" {
+            // Preserve trailing '.' on common Russian vowel-final sentence enders and past-tense -л verbs
+            // (e.g. сказал., сделал., понял., был., хорошо., пока., спасибо., да.).
+            if LayoutMappingConstants.commonRussianPeriodWords.contains(stem) {
+                return nil
+            }
+            if lastChar == "л" {
+                guard let penultimate = stem.dropLast().last, !russianVowels.contains(penultimate) else {
+                    return nil
+                }
+                return mapped
+            }
+            if russianVowels.contains(lastChar) || lastChar == "ь" || lastChar == "ъ" {
                 return mapped
             }
             return nil
@@ -279,6 +289,14 @@ private enum LayoutMappingConstants {
         "слово", "тебе", "себе", "мне", "меня", "тебя", "него", "нее", "неё",
         "потом", "потому", "очень", "сегодня", "завтра", "вчера"
     ]
+
+    static let commonRussianPeriodWords: Set<String> = commonRussianCommaWords
+        .subtracting(["дела"])
+        .union([
+            "было", "ладно", "отлично", "нормально", "понятно", "конечно",
+            "наверное", "возможно", "правда", "круто", "классно", "ясно",
+            "точно", "нужно", "пожалуйста", "тоже", "сюда", "туда"
+        ])
 
     static let russianBeStems: Set<String> = [
         "хле", "гри", "зу", "ду", "клу", "ло", "бо", "гро", "сно", "жло",
