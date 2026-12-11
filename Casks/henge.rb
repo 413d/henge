@@ -1,6 +1,6 @@
 cask "henge" do
-  version "0.2.1"
-  sha256 "08c3fb62d4c220a71e667e12eb76401faf1cba905df1f3b22f6f8ecd0b544ac5"
+  version "0.3.0"
+  sha256 "50e607d615faf671915e4e8ca03a9ab3c38a1afb83f9d6ee62550c022b7090ec"
 
   url "https://github.com/413d/henge/releases/download/v#{version}/Henge-v#{version}-universal.zip"
   name "Henge"
