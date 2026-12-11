@@ -192,4 +192,49 @@ struct WordBoundaryDetectorTests {
         #expect(clampedNegative?.text == "hello")
         #expect(clampedNegative?.range == 0..<5)
     }
+
+    @Test
+    func includesLayoutLetterPunctuationAndSmartQuotesInSingleWords() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        let detector = DefaultWordBoundaryDetector(mapper: mapper)
+
+        #expect(detector.detect(in: "'kkbyf", caretOffset: 6) == WordBoundary(text: "'kkbyf", range: 0..<6))
+        #expect(detector.detect(in: "‘kkbyf", caretOffset: 6) == WordBoundary(text: "‘kkbyf", range: 0..<6))
+        #expect(detector.detect(in: "“kkbyf", caretOffset: 6) == WordBoundary(text: "“kkbyf", range: 0..<6))
+        #expect(detector.detect(in: "cj,frf", caretOffset: 6) == WordBoundary(text: "cj,frf", range: 0..<6))
+        #expect(detector.detect(in: "[kt,", caretOffset: 4) == WordBoundary(text: "[kt,", range: 0..<4))
+        #expect(detector.detect(in: "k.,k.", caretOffset: 5) == WordBoundary(text: "k.,k.", range: 0..<5))
+        #expect(detector.detect(in: "\"ghbdtn\"", caretOffset: 8) == WordBoundary(text: "ghbdtn", range: 1..<7))
+    }
+
+    @Test
+    func expandsAcrossMultiWordWrongLayoutPhraseAndStopsAtValidWordsOrNewlines() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        let detector = DefaultWordBoundaryDetector(mapper: mapper)
+
+        // Full phrase with trailing '?' left untouched when '?' maps to '?':
+        let phrase = "ghbdtn rfr ltkf?"
+        #expect(detector.detect(in: phrase, caretOffset: phrase.count) == WordBoundary(text: "ghbdtn rfr ltkf", range: 0..<15))
+
+        // Stops after valid English words and acronyms:
+        let mixed = "Check PR, ghbdtn rfr ltkf?"
+        #expect(detector.detect(in: mixed, caretOffset: mixed.count) == WordBoundary(text: "ghbdtn rfr ltkf", range: 10..<25))
+
+        // Includes capitalized 1-letter Russian sentence starters, prepositions, particles, and Caps Lock phrases:
+        let sentenceStarter = "Z nen, f ns ult?"
+        #expect(detector.detect(in: sentenceStarter, caretOffset: sentenceStarter.count) == WordBoundary(text: "Z nen, f ns ult", range: 0..<15))
+
+        let particle = "z ; crfpfk"
+        #expect(detector.detect(in: particle, caretOffset: particle.count) == WordBoundary(text: "z ; crfpfk", range: 0..<10))
+
+        let capsPhrase = "GHBDTN RFR LTKF?"
+        #expect(detector.detect(in: capsPhrase, caretOffset: capsPhrase.count) == WordBoundary(text: "GHBDTN RFR LTKF", range: 0..<15))
+
+        // Caret in the middle of a wrong-layout phrase expands both backward and forward on the same line:
+        #expect(detector.detect(in: phrase, caretOffset: 8) == WordBoundary(text: "ghbdtn rfr ltkf", range: 0..<15))
+
+        // Never crosses newline boundaries:
+        let multiline = "ghbdtn\nrfr ltkf"
+        #expect(detector.detect(in: multiline, caretOffset: multiline.count) == WordBoundary(text: "rfr ltkf", range: 7..<15))
+    }
 }
