@@ -73,4 +73,64 @@ struct NativeKeyboardLayoutMapperTests {
 
         #expect(mapped == "привет")
     }
+
+    @Test
+    func mapsLeadingAndInWordLayoutPunctuationAndSmartQuotes() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        #expect(mapper.map(text: "'kkbyf", from: .english, to: .russian) == "эллина")
+        #expect(mapper.map(text: "\"kkbyf", from: .english, to: .russian) == "Эллина")
+        #expect(mapper.map(text: "‘kkbyf", from: .english, to: .russian) == "эллина")
+        #expect(mapper.map(text: "“kkbyf", from: .english, to: .russian) == "Эллина")
+        #expect(mapper.map(text: ";bpym", from: .english, to: .russian) == "жизнь")
+        #expect(mapper.map(text: "cj,frf", from: .english, to: .russian) == "собака")
+        #expect(mapper.map(text: "k.,jdm", from: .english, to: .russian) == "любовь")
+    }
+
+    @Test
+    func preservesBalancedOuterQuotesWhileMappingInnerWords() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        #expect(mapper.map(text: "\"ghbdtn\"", from: .english, to: .russian) == "\"привет\"")
+        #expect(mapper.map(text: "'ghbdtn'", from: .english, to: .russian) == "'привет'")
+        #expect(mapper.map(text: "“ghbdtn”", from: .english, to: .russian) == "“привет”")
+    }
+
+    @Test
+    func disambiguatesWordFinalRussianLettersFromTrailingPunctuation() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        #expect(mapper.map(text: "[kt,", from: .english, to: .russian) == "хлеб")
+        #expect(mapper.map(text: "k.,k.", from: .english, to: .russian) == "люблю")
+        #expect(mapper.map(text: "pyf.", from: .english, to: .russian) == "знаю")
+        #expect(mapper.map(text: "ve;", from: .english, to: .russian) == "муж")
+        #expect(mapper.map(text: "cvt[", from: .english, to: .russian) == "смех")
+        #expect(mapper.map(text: "z ; crfpfk", from: .english, to: .russian) == "я ж сказал")
+        #expect(mapper.map(text: "ghbdtn, vbh!", from: .english, to: .russian) == "привет, мир!")
+        #expect(mapper.map(text: "lf, rfr ltkf?", from: .english, to: .russian) == "да, как дела?")
+        #expect(mapper.map(text: "ghbdtn.", from: .english, to: .russian) == "привет.")
+    }
+
+    @Test
+    func synthesizesRussianMacAndRussianWinAcrossAnsiAndIsoAndNormalizesLatinDiaeresisYo() throws {
+        guard let abc = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
+                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US"),
+              let ruMac = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian"),
+              let ruWin = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.RussianWin") else {
+            return
+        }
+
+        let macMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruMac], keyboardType: 40)
+        #expect(macMapper.map(text: "\\krf", from: .english, to: .russian) == "ёлка")
+        #expect(macMapper.map(text: "|krf", from: .english, to: .russian) == "Ёлка")
+        #expect(macMapper.map("`", from: .english, to: .russian) == "]")
+
+        let winAnsiMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruWin], keyboardType: 40)
+        #expect(winAnsiMapper.map(text: "`krf", from: .english, to: .russian) == "ёлка")
+        #expect(winAnsiMapper.map("~", from: .english, to: .russian) == "\u{0401}")
+        #expect(winAnsiMapper.map("\u{00CB}", from: .russian, to: .english) == "~")
+        #expect(winAnsiMapper.map(text: "ghbdtn? rfr ltkf&", from: .english, to: .russian) == "привет, как дела?")
+        #expect(winAnsiMapper.map(text: "ghbdtn rfr ltkf?", from: .english, to: .russian) == "привет как дела?")
+
+        let winIsoMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruWin], keyboardType: 41)
+        #expect(winIsoMapper.map(text: "§krf", from: .english, to: .russian) == "ёлка")
+        #expect(winIsoMapper.map("±", from: .english, to: .russian) == "\u{0401}")
+    }
 }

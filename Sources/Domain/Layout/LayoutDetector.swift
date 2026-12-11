@@ -26,15 +26,26 @@ public final class MajorityLayoutDetector: LayoutDetecting {
     public func detect(_ text: String) -> LayoutDetection {
         var englishCount = 0
         var russianCount = 0
+        var latinDiaeresisECount = 0
 
         for character in text {
             switch character {
+            case let ch where isLatinDiaeresisE(ch):
+                latinDiaeresisECount += 1
             case let ch where isEnglishLetter(ch):
                 englishCount += 1
             case let ch where isRussianLetter(ch):
                 russianCount += 1
             default:
                 continue
+            }
+        }
+
+        if latinDiaeresisECount > 0 {
+            if englishCount == 0 || russianCount > 0 {
+                russianCount += latinDiaeresisECount
+            } else {
+                englishCount += latinDiaeresisECount
             }
         }
 
@@ -51,6 +62,13 @@ public final class MajorityLayoutDetector: LayoutDetecting {
         }
 
         return LayoutDetection(layout: nil, confidence: .ambiguous)
+    }
+
+    private func isLatinDiaeresisE(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first else {
+            return false
+        }
+        return scalar.value == 0x00CB || scalar.value == 0x00EB
     }
 
     private func isEnglishLetter(_ character: Character) -> Bool {

@@ -48,6 +48,19 @@ struct M2TextTransformationTests {
     }
 
     @Test
+    func transformerWithLayoutReportsTargetLayoutAndDetectsLatinDiaeresisYoAsRussian() {
+        let detector = MajorityLayoutDetector()
+        #expect(detector.detect("\u{00CB}жик") == LayoutDetection(layout: .russian, confidence: .clear))
+
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+        let transformer = SimpleTextTransformer(detector: detector, mapper: mapper)
+        let outcome = transformer.transformWithLayout("'kkbyf")
+        #expect(outcome.result == .transformed("эллина"))
+        #expect(outcome.targetLayout == .russian)
+        #expect(mapper.isTargetLetterKey("‘", from: .english, to: .russian))
+    }
+
+    @Test
     func transformerMapsRussianToEnglish() {
         let transformer = SimpleTextTransformer(
             detector: MajorityLayoutDetector(),

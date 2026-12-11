@@ -32,31 +32,35 @@ public struct SimpleTextTransformer: TextTransforming {
     }
 
     public func transform(_ text: String) -> TransformationResult {
+        transformWithLayout(text).result
+    }
+
+    public func transformWithLayout(_ text: String) -> (result: TransformationResult, targetLayout: Layout?) {
         guard !text.isEmpty else {
-            return .noOp(.emptyText)
+            return (.noOp(.emptyText), nil)
         }
 
         let detection = detector.detect(text)
 
         guard let sourceLayout = detection.layout else {
             if detection.confidence == .ambiguous {
-                return .noOp(.ambiguousDirection)
+                return (.noOp(.ambiguousDirection), nil)
             }
-            return .noOp(.neutralText)
+            return (.noOp(.neutralText), nil)
         }
 
         let targetLayout: Layout = sourceLayout == .english ? .russian : .english
         let mappedText = mapper.map(text: text, from: sourceLayout, to: targetLayout)
 
         if mappedText == text {
-            return .noOp(.unchanged)
+            return (.noOp(.unchanged), nil)
         }
 
         let originalCharacters = Array(text)
         let mappedCharacters = Array(mappedText)
 
         guard mappedCharacters.count == originalCharacters.count else {
-            return .transformed(mappedText)
+            return (.transformed(mappedText), targetLayout)
         }
 
         var resolved = ""
@@ -74,9 +78,9 @@ public struct SimpleTextTransformer: TextTransforming {
         }
 
         if resolved == text {
-            return .noOp(.unchanged)
+            return (.noOp(.unchanged), nil)
         }
 
-        return .transformed(resolved)
+        return (.transformed(resolved), targetLayout)
     }
 }
