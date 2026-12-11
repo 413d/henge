@@ -232,74 +232,59 @@ public extension LayoutMapping {
         guard !stemChars.isEmpty else { return nil }
         let stem = String(stemChars.reversed()).lowercased()
 
+        let resolved: Character?
         switch key {
         case ".":
             // Map '.' -> 'ю' only when the stem forms a known 1st-person singular -ю verb
-            // (e.g. люблю, знаю, делаю, пью); otherwise the '.' is ordinary prose punctuation.
-            return LayoutMappingConstants.russianFirstPersonYuForms.contains(stem + String(mapped))
-                ? mapped
-                : nil
+            // (e.g. люблю, знаю, считаю); otherwise the '.' is ordinary prose punctuation.
+            resolved = LayoutMappingConstants.russianFirstPersonYuForms.contains(stem + String(mapped)) ? mapped : nil
 
         case ",":
             // Map ',' -> 'б' only for the curated Russian -б word stems; commas after ordinary words stay prose.
-            if LayoutMappingConstants.commonRussianCommaWords.contains(stem) {
-                return nil
-            }
-            return LayoutMappingConstants.russianBeStems.contains(stem) ? mapped : nil
+            resolved = LayoutMappingConstants.russianBeStems.contains(stem) ? mapped : nil
 
         case ";":
             // Map ';' -> 'ж' only for the curated Russian -ж word stems; semicolons after ordinary words stay prose.
-            if LayoutMappingConstants.commonRussianSemicolonWords.contains(stem) {
-                return nil
-            }
-            return LayoutMappingConstants.russianZheStems.contains(stem) ? mapped : nil
+            resolved = LayoutMappingConstants.russianZheStems.contains(stem) ? mapped : nil
 
         default:
-            return nil
+            resolved = nil
         }
+
+        guard let resolved else { return nil }
+        // Keep Caps Lock: a letter supplied by a punctuation key follows the stem's case.
+        return stemChars.allSatisfy(\.isUppercase) ? Character(resolved.uppercased()) : resolved
     }
 }
 
 private enum LayoutMappingConstants {
-    static let commonRussianCommaWords: Set<String> = [
-        "да", "но", "не", "ну", "на", "то", "что", "кто", "это", "все", "всё",
-        "уже", "еще", "ещё", "где", "куда", "когда", "тогда", "пока", "хотя",
-        "если", "или", "спасибо", "хорошо", "надо", "можно", "дела", "дома",
-        "слово", "тебе", "себе", "мне", "меня", "тебя", "него", "нее", "неё",
-        "потом", "потому", "очень", "сегодня", "завтра", "вчера"
-    ]
-
-    /// Complete 1st-person singular present/future forms ending in `ю`.
+    /// Complete 1st-person singular present/future forms ending in `ю`; every entry must end in `ю`.
     /// Used to tell `люблю` (typed `k.,k.`) from a sentence-final period after a noun.
+    /// Deliberately omits forms that are also common standalone words (`даю`, `мою`, `целую`).
     static let russianFirstPersonYuForms: Set<String> = [
-        "люблю", "знаю", "делаю", "пью", "думаю", "могу", "буду", "хочу",
-        "иду", "пишу", "читаю", "вижу", "слышу", "говорю", "стою", "сплю",
-        "пою", "таю", "сею", "вею", "грею", "брею", "шью",
-        "лью", "вью", "бью", "жую", "кую", "дую", "рисую", "работаю",
-        "отвечаю", "спрашиваю", "помогаю", "понимаю", "помню", "ловлю",
-        "куплю", "любуюсь", "учусь", "надеюсь", "смеюсь", "боюсь", "стараюсь",
-        "занимаюсь", "встречаю", "гуляю", "играю", "смотрю", "ищу", "плачу"
+        "люблю", "знаю", "делаю", "пью", "думаю", "читаю", "говорю", "стою", "сплю",
+        "пою", "таю", "сею", "вею", "грею", "брею", "шью", "лью", "вью", "бью",
+        "жую", "кую", "дую", "рисую", "работаю", "отвечаю", "спрашиваю", "помогаю",
+        "понимаю", "помню", "ловлю", "куплю", "смотрю", "считаю", "узнаю", "встаю",
+        "устаю", "меняю", "решаю", "открываю", "закрываю", "покупаю", "проверяю",
+        "показываю", "рассказываю", "умею", "танцую", "начинаю", "заканчиваю",
+        "продолжаю", "забываю", "вспоминаю", "объясняю", "отправляю", "возвращаю",
+        "сохраняю", "обновляю", "запускаю", "удаляю", "добавляю", "включаю", "выключаю"
     ]
 
     /// Stems of words whose final `б` key is typed as `,` (e.g. `[kt,` -> хлеб).
     /// Every entry must be a prefix that cannot stand alone as a word, otherwise prose commas break.
     static let russianBeStems: Set<String> = [
-        "хле", "гри", "зу", "ду", "клу", "ло", "бо", "гро", "сно", "жло",
-        "чу", "сру", "ку", "кра", "шта", "ром", "ям", "ним", "тром",
-        "гер", "гор", "сер", "зо", "тру", "шу", "гу", "ры", "лы", "глы",
-        "жа", "сла", "гра"
-    ]
-
-    static let commonRussianSemicolonWords: Set<String> = [
-        "уже", "то", "но", "да", "не", "где", "еще", "ещё", "пока", "хорошо"
+        "хле", "гри", "зу", "ду", "клу", "бо", "гро", "сно", "жло", "ку",
+        "кра", "шта", "тром", "гер", "гор", "сер", "зо", "шу", "гу", "ры",
+        "глы", "жа", "сла", "гра"
     ]
 
     /// Stems of words whose final `ж` key is typed as `;` (e.g. `ve;` -> муж).
     /// Every entry must be a prefix that cannot stand alone as a word, otherwise prose semicolons break.
     static let russianZheStems: Set<String> = [
-        "му", "чи", "мор", "пля", "гара", "бага", "мане", "мира", "тира",
-        "витра", "кура", "фура", "воя", "пасса", "колла", "монта", "шанта",
-        "ажиота", "экипа", "корте", "рубе", "мяте", "грабе", "черте", "дро",
-        "стра", "стри", "пы", "све", "ры"
+        "му", "чи", "пля", "гара", "бага", "мане", "тира", "витра", "пасса",
+        "колла", "монта", "шанта", "ажиота", "экипа", "корте", "рубе", "мяте",
+        "грабе", "черте", "стра", "стри", "пы", "све", "ры"
     ]
 }

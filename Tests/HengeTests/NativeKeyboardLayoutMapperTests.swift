@@ -168,6 +168,21 @@ struct NativeKeyboardLayoutMapperTests {
         #expect(mapper.map(text: "kb,", from: .english, to: .russian) == "ли,")
         #expect(mapper.map(text: "cnj;", from: .english, to: .russian) == "сто;")
 
+        // Prose punctuation after standalone words must survive:
+        #expect(mapper.map(text: "c ybv, b", from: .english, to: .russian) == "с ним, и")
+        #expect(mapper.map(text: "z k.,k. hjv,", from: .english, to: .russian) == "я люблю ром,")
+        #expect(mapper.map(text: "ytn vbhf,", from: .english, to: .russian) == "нет мира,")
+        #expect(mapper.map(text: "e vtyz tcnm vjh,", from: .english, to: .russian) == "у меня есть мор,")
+        #expect(mapper.map(text: "ytn vbhf;", from: .english, to: .russian) == "нет мира;")
+        #expect(mapper.map(text: "e vtyz tcnm vjh;", from: .english, to: .russian) == "у меня есть мор;")
+
+        // Caps Lock keeps the case of a letter supplied by a punctuation key:
+        #expect(mapper.map(text: "VE;", from: .english, to: .russian) == "МУЖ")
+
+        // Productive 1st-person -ю verbs still convert:
+        #expect(mapper.map(text: "cxbnf.", from: .english, to: .russian) == "считаю")
+        #expect(mapper.map(text: "dctulf yfxbyf.", from: .english, to: .russian) == "всегда начинаю")
+
         // Genuine -б / -ж word endings still convert:
         #expect(mapper.map(text: "[kt,", from: .english, to: .russian) == "хлеб")
         #expect(mapper.map(text: "ve;", from: .english, to: .russian) == "муж")

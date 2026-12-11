@@ -450,6 +450,22 @@ struct M3FixTextUseCaseTests {
     }
 
     @Test
+    func liveUseCasePreservesProsePunctuationOnOrdinaryWords() {
+        let runtime = StatefulCaretRuntime(
+            text: "d rbyj.",
+            caretUTF16Offset: 7,
+            currentInputSourceID: "com.apple.keylayout.ABC"
+        )
+        let useCase = LiveFixTextUseCase(
+            runtime: runtime,
+            transformer: SimpleTextTransformer(detector: MajorityLayoutDetector(), mapper: runtime.layoutMapper)
+        )
+
+        #expect(useCase.execute() == .fixed(viaClipboard: false))
+        #expect(runtime.text == "в кино.")
+    }
+
+    @Test
     func liveUseCaseDoesNotUndoWhenUserContinuesTypingOrSwitchesElement() {
         let runtime = StatefulCaretRuntime(
             text: "ghbdtn",
