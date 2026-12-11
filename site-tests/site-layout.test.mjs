@@ -75,7 +75,7 @@ test('HengeCore transformation preserves case, digits, _, and delimited punctuat
   assert.deepEqual(plain(HengeCore.transformText('abвг')), { status: 'noOp', text: 'abвг', reason: 'ambiguousDirection' });
 });
 
-test('HengeCore selection vs caret word boundary logic matches DefaultWordBoundaryDetector', () => {
+test('HengeCore selection vs caret word boundary logic (single-word demo approximation)', () => {
   const { HengeCore } = loadHengeCore();
 
   // Selection present

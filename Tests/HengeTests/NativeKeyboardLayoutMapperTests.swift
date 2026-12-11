@@ -110,12 +110,12 @@ struct NativeKeyboardLayoutMapperTests {
 
     @Test
     func synthesizesRussianMacAndRussianWinAcrossAnsiAndIsoAndNormalizesLatinDiaeresisYo() throws {
-        guard let abc = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
-                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US"),
-              let ruMac = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian"),
-              let ruWin = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.RussianWin") else {
-            return
-        }
+        let abc = try #require(
+            NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
+                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US")
+        )
+        let ruMac = try #require(NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian"))
+        let ruWin = try #require(NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.RussianWin"))
 
         let macMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruMac], keyboardType: 40)
         #expect(macMapper.map(text: "\\krf", from: .english, to: .russian) == "ёлка")
@@ -151,5 +151,26 @@ struct NativeKeyboardLayoutMapperTests {
         #expect(mapper.map(text: "pyf.", from: .english, to: .russian) == "знаю")
         #expect(mapper.map(text: "ltkf.", from: .english, to: .russian) == "делаю")
         #expect(mapper.map(text: "gm.", from: .english, to: .russian) == "пью")
+    }
+
+    @Test
+    func preservesProsePunctuationOnNonVerbFinalWords() {
+        let mapper = NativeKeyboardLayoutMapper.bundled()
+
+        // Sentence-final '.' after nouns/adverbs must survive:
+        #expect(mapper.map(text: "d rbyj.", from: .english, to: .russian) == "в кино.")
+        #expect(mapper.map(text: "nj rfrjt ltkj.", from: .english, to: .russian) == "то какое дело.")
+        #expect(mapper.map(text: "vfvf.", from: .english, to: .russian) == "мама.")
+
+        // Commas/semicolons after ordinary words must survive:
+        #expect(mapper.map(text: "Eib, ujhkj, yjc", from: .english, to: .russian) == "Уши, горло, нос")
+        #expect(mapper.map(text: "cnjk,", from: .english, to: .russian) == "стол,")
+        #expect(mapper.map(text: "kb,", from: .english, to: .russian) == "ли,")
+        #expect(mapper.map(text: "cnj;", from: .english, to: .russian) == "сто;")
+
+        // Genuine -б / -ж word endings still convert:
+        #expect(mapper.map(text: "[kt,", from: .english, to: .russian) == "хлеб")
+        #expect(mapper.map(text: "ve;", from: .english, to: .russian) == "муж")
+        #expect(mapper.map(text: "cvt[", from: .english, to: .russian) == "смех")
     }
 }

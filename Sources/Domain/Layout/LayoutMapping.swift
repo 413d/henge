@@ -231,49 +231,28 @@ public extension LayoutMapping {
         }
         guard !stemChars.isEmpty else { return nil }
         let stem = String(stemChars.reversed()).lowercased()
-        guard let lastChar = stem.last else { return nil }
-
-        let russianVowels: Set<Character> = ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"]
 
         switch key {
         case ".":
-            // Preserve trailing '.' on common Russian vowel-final sentence enders and past-tense -л verbs
-            // (e.g. сказал., сделал., понял., был., хорошо., пока., спасибо., да.).
-            if LayoutMappingConstants.commonRussianPeriodWords.contains(stem) {
-                return nil
-            }
-            if lastChar == "л" {
-                guard let penultimate = stem.dropLast().last, !russianVowels.contains(penultimate) else {
-                    return nil
-                }
-                return mapped
-            }
-            if russianVowels.contains(lastChar) || lastChar == "ь" || lastChar == "ъ" {
-                return mapped
-            }
-            return nil
+            // Map '.' -> 'ю' only when the stem forms a known 1st-person singular -ю verb
+            // (e.g. люблю, знаю, делаю, пью); otherwise the '.' is ordinary prose punctuation.
+            return LayoutMappingConstants.russianFirstPersonYuForms.contains(stem + String(mapped))
+                ? mapped
+                : nil
 
         case ",":
-            // Map ',' -> 'б' for known Russian -б word roots/suffixes while keeping prose commas intact.
+            // Map ',' -> 'б' only for the curated Russian -б word stems; commas after ordinary words stay prose.
             if LayoutMappingConstants.commonRussianCommaWords.contains(stem) {
                 return nil
             }
-            if LayoutMappingConstants.russianBeStems.contains(stem)
-                || LayoutMappingConstants.russianBeSuffixes.contains(where: { stem.hasSuffix($0) }) {
-                return mapped
-            }
-            return nil
+            return LayoutMappingConstants.russianBeStems.contains(stem) ? mapped : nil
 
         case ";":
-            // Map ';' -> 'ж' for known Russian -ж word roots/suffixes while keeping prose semicolons intact.
+            // Map ';' -> 'ж' only for the curated Russian -ж word stems; semicolons after ordinary words stay prose.
             if LayoutMappingConstants.commonRussianSemicolonWords.contains(stem) {
                 return nil
             }
-            if LayoutMappingConstants.russianZheStems.contains(stem)
-                || LayoutMappingConstants.russianZheSuffixes.contains(where: { stem.hasSuffix($0) }) {
-                return mapped
-            }
-            return nil
+            return LayoutMappingConstants.russianZheStems.contains(stem) ? mapped : nil
 
         default:
             return nil
@@ -290,43 +269,37 @@ private enum LayoutMappingConstants {
         "потом", "потому", "очень", "сегодня", "завтра", "вчера"
     ]
 
-    static let commonRussianPeriodWords: Set<String> = commonRussianCommaWords
-        .subtracting(["дела"])
-        .union([
-            "было", "ладно", "отлично", "нормально", "понятно", "конечно",
-            "наверное", "возможно", "правда", "круто", "классно", "ясно",
-            "точно", "нужно", "пожалуйста", "тоже", "сюда", "туда"
-        ])
-
-    static let russianBeStems: Set<String> = [
-        "хле", "гри", "зу", "ду", "клу", "ло", "бо", "гро", "сно", "жло",
-        "чу", "сру", "ку", "ра", "кра", "шта", "па", "ром", "ям", "ним",
-        "тром", "гер", "гор", "сер", "стол", "что", "ли", "зо", "ту", "тру",
-        "шу", "гу", "ры", "лы", "глы", "жа", "сла", "гра"
+    /// Complete 1st-person singular present/future forms ending in `ю`.
+    /// Used to tell `люблю` (typed `k.,k.`) from a sentence-final period after a noun.
+    static let russianFirstPersonYuForms: Set<String> = [
+        "люблю", "знаю", "делаю", "пью", "думаю", "могу", "буду", "хочу",
+        "иду", "пишу", "читаю", "вижу", "слышу", "говорю", "стою", "сплю",
+        "пою", "таю", "сею", "вею", "грею", "брею", "шью",
+        "лью", "вью", "бью", "жую", "кую", "дую", "рисую", "работаю",
+        "отвечаю", "спрашиваю", "помогаю", "понимаю", "помню", "ловлю",
+        "куплю", "любуюсь", "учусь", "надеюсь", "смеюсь", "боюсь", "стараюсь",
+        "занимаюсь", "встречаю", "гуляю", "играю", "смотрю", "ищу", "плачу"
     ]
 
-    static let russianBeSuffixes: [String] = [
-        "сугро", "гардеро", "микро", "аэро", "ледору", "прору", "масшта",
-        "прора", "ширпотре", "погре", "ястре", "изги", "уши", "сги", "поги",
-        "ущер", "пригу", "заги", "переги", "хле", "гри", "клу", "шта"
+    /// Stems of words whose final `б` key is typed as `,` (e.g. `[kt,` -> хлеб).
+    /// Every entry must be a prefix that cannot stand alone as a word, otherwise prose commas break.
+    static let russianBeStems: Set<String> = [
+        "хле", "гри", "зу", "ду", "клу", "ло", "бо", "гро", "сно", "жло",
+        "чу", "сру", "ку", "кра", "шта", "ром", "ям", "ним", "тром",
+        "гер", "гор", "сер", "зо", "тру", "шу", "гу", "ры", "лы", "глы",
+        "жа", "сла", "гра"
     ]
 
     static let commonRussianSemicolonWords: Set<String> = [
         "уже", "то", "но", "да", "не", "где", "еще", "ещё", "пока", "хорошо"
     ]
 
+    /// Stems of words whose final `ж` key is typed as `;` (e.g. `ve;` -> муж).
+    /// Every entry must be a prefix that cannot stand alone as a word, otherwise prose semicolons break.
     static let russianZheStems: Set<String> = [
-        "му", "но", "у", "ё", "е", "чи", "мор", "пля", "эта", "гара",
-        "бага", "мане", "мира", "тира", "витра", "кура", "фура", "воя",
-        "пасса", "колла", "монта", "шанта", "ажиота", "экипа", "корте",
-        "ста", "рубе", "мяте", "грабе", "черте", "дро", "сто", "стра",
-        "стри", "пы", "кор", "дер", "бли", "ни", "све", "ры"
-    ]
-
-    static let russianZheSuffixes: [String] = [
-        "гара", "бага", "эта", "пля", "мане", "мира", "тира", "витра",
-        "кура", "фура", "пасса", "колла", "монта", "шанта", "ажиота",
-        "экипа", "корте", "рубе", "мяте", "грабе", "черте", "стра",
-        "стри", "поддер", "задер", "выдер", "прода", "пробе", "плате"
+        "му", "чи", "мор", "пля", "гара", "бага", "мане", "мира", "тира",
+        "витра", "кура", "фура", "воя", "пасса", "колла", "монта", "шанта",
+        "ажиота", "экипа", "корте", "рубе", "мяте", "грабе", "черте", "дро",
+        "стра", "стри", "пы", "све", "ры"
     ]
 }

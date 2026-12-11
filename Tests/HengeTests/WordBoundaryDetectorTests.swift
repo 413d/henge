@@ -239,7 +239,7 @@ struct WordBoundaryDetectorTests {
     }
 
     @Test
-    func preservesWordFinalLayoutLetterKeysAndMacRussianBackslashPipe() {
+    func preservesWordFinalLayoutLetterKeysAndMacRussianBackslashPipe() throws {
         let bundledMapper = NativeKeyboardLayoutMapper.bundled()
         let bundledDetector = DefaultWordBoundaryDetector(mapper: bundledMapper)
 
@@ -247,17 +247,18 @@ struct WordBoundaryDetectorTests {
         #expect(bundledDetector.detect(in: "fkj'", caretOffset: 4) == WordBoundary(text: "fkj'", range: 0..<4))
         #expect(bundledDetector.detect(in: "to`", caretOffset: 3) == WordBoundary(text: "to`", range: 0..<3))
 
-        if let abc = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
-                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US"),
-           let ruMac = NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian") {
-            let macMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruMac], keyboardType: 40)
-            let macDetector = DefaultWordBoundaryDetector(mapper: macMapper)
+        let abc = try #require(
+            NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.ABC")
+                ?? NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.US")
+        )
+        let ruMac = try #require(NativeKeyboardLayoutMapper.loadInstalledLayoutData(sourceID: "com.apple.keylayout.Russian"))
+        let macMapper = NativeKeyboardLayoutMapper(layoutData: [.english: abc, .russian: ruMac], keyboardType: 40)
+        let macDetector = DefaultWordBoundaryDetector(mapper: macMapper)
 
-            #expect(macDetector.detect(in: "\\krf", caretOffset: 4) == WordBoundary(text: "\\krf", range: 0..<4))
-            #expect(macDetector.detect(in: "|krf", caretOffset: 4) == WordBoundary(text: "|krf", range: 0..<4))
-            #expect(macDetector.detect(in: "to\\", caretOffset: 3) == WordBoundary(text: "to\\", range: 0..<3))
-            #expect(macDetector.detect(in: "C:\\Users", caretOffset: 8) == WordBoundary(text: "Users", range: 3..<8))
-        }
+        #expect(macDetector.detect(in: "\\krf", caretOffset: 4) == WordBoundary(text: "\\krf", range: 0..<4))
+        #expect(macDetector.detect(in: "|krf", caretOffset: 4) == WordBoundary(text: "|krf", range: 0..<4))
+        #expect(macDetector.detect(in: "to\\", caretOffset: 3) == WordBoundary(text: "to\\", range: 0..<3))
+        #expect(macDetector.detect(in: "C:\\Users", caretOffset: 8) == WordBoundary(text: "Users", range: 3..<8))
     }
 
     @Test

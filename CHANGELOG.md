@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Multi-word phrase correction** (`DefaultWordBoundaryDetector`, `WrongLayoutClassifier`) so `⌥X` fixes a whole wrong-layout phrase (`ghbdtn rfr ltkf?` → `привет как дела?`) while stopping before already-correct prose, acronyms, newlines, and technical tokens.
+- **Input source switching with lossless undo** (`SystemInputSourceSwitcher`, `LiveFixTextUseCase`) switching the active macOS layout to the correction target, and restoring both the original text and the previous layout when `⌥X` is pressed again immediately.
+
+### Changed
+
+- **Layout tables resolved from enabled input sources** (`NativeKeyboardLayoutMapper`) instead of hardcoded tables, supporting `ABC`/`US`, `Russian`, `RussianWin`, ANSI/ISO keyboards, Smart Quotes, and normalizing `U+00CB` (`Ë`) to `U+0401` (`Ё`).
+- **Layout-aware punctuation mapping** (`LayoutMapping`) so letter keys typed through punctuation (`'kkbyf` → `эллина`, `[kt,` → `хлеб`, `k.,k.` → `люблю`, `cvt[` → `смех`) convert correctly while ordinary prose commas, semicolons, and periods are preserved.
+
 ## [0.2.1]
 
 ### Changed
